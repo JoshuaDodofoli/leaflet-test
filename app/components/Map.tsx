@@ -1,5 +1,7 @@
+// components/Map.tsx
 'use client'
 
+import { useState, useEffect } from 'react'
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -14,20 +16,51 @@ const markerIcon = L.icon({
   shadowSize: [41, 41],
 })
 
+const DEFAULT_CENTER: [number, number] = [51.505, -0.09] // fallback if denied
+
 export default function Map() {
+  const [center, setCenter] = useState<[number, number] | null>(null)
+  const [locationError, setLocationError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setLocationError('Geolocation is not supported by your browser')
+      setCenter(DEFAULT_CENTER)
+      return
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCenter([position.coords.latitude, position.coords.longitude])
+      },
+      (error) => {
+        setLocationError('Location access denied — using default location')
+        setCenter(DEFAULT_CENTER)
+      }, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+      }
+    )
+  }, [])
+
+  if (!center) return <p>Getting your location...</p>
+
   return (
-    <MapContainer
-      center={[51.505, -0.09]}
-      zoom={13}
-      style={{ height: '100vh', width: '100%' }}
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      <Marker position={[51.505, -0.09]} icon={markerIcon}>
-        <Popup>Hello from Leaflet!</Popup>
-      </Marker>
-    </MapContainer>
+    <>
+      {locationError && <p style={{ color: 'orange' }}>{locationError}</p>}
+      <MapContainer
+        center={center}
+        zoom={13}
+        style={{ height: '100vh', width: '100%' }}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <Marker position={center} icon={markerIcon}>
+          <Popup>You are here</Popup>
+        </Marker>
+      </MapContainer>
+    </>
   )
 }
